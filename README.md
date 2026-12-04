@@ -25,4 +25,13 @@ Python 3.11.2，依赖标准库。默认 Docker 为 API、网关、工作进程�
 5. 标本收进柜间移交箱后，在线只显示待展。第二工位验封，在 `CAB-A20` 重新获当前现场状态。
 6. 新请求按 rainbow lamp 查到新柜，经二次确认得前台方向单。后来闭厅或变版都会标记旧方向单不再有效。
 
+访客补句线索在原查单上继续认矿：`search` 回执冻结原候选与词义证据，`add-clue` 只能在原候选内收窄，地域和展厅须由同一条证据行支持；`withdraw-clue` 撤回指定线索后被排除的候选回来；两个工位并发或经 `submit-clues` 批量提交时，合得上的线索都留下，打架的以 `clue_conflict` 退回并说明缘由；撤回后重试原录入只返回墓碑记录，不复活、不新增。只剩一种矿才查当前柜位，未展出按 `not_on_display` 直说；`clarify` 返回原候选与当前判断及线索台账。
+
+```sh
+python3 -m app call search --body '{"request_id":"ASK-GLOW","query":"glow spar"}'
+python3 -m app call add-clue --role operator --body '{"request_id":"ASK-GLOW","clue_id":"CLUE-R1","region":"RIDGE","hall":"NORTH-HALL"}'
+python3 -m app call withdraw-clue --role operator --body '{"request_id":"ASK-GLOW","clue_id":"CLUE-R1"}'
+python3 -m app call clarify --body '{"request_id":"ASK-GLOW"}'
+```
+
 源码为 `domain/`，SQLite 业务结构在 `domain/schema.sql` 及迁移目录。管理试验与展柜指引口径见 [导览和交接](docs/visitor-flow.md)。种子初始化独立于现场记录。许可证见 [LICENSE](LICENSE)。

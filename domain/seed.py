@@ -1,6 +1,6 @@
 """Install initial minerals and signed mineral labels for the Jade Gallery."""
 from runtime.errors import BusinessError
-from domain import cabinet_catalog, custody_moves, glossary, handover, visitor_ledger, visitor_search
+from domain import cabinet_catalog, custody_moves, glossary, handover, visitor_clues, visitor_ledger, visitor_search
 
 CALCITE = "MIN-CALCITE"
 FLUORITE = "MIN-FLUORITE"
@@ -103,9 +103,54 @@ def demo(conn):
     directions = visitor_ledger.confirm_hit(
         conn, {"request_id": "ASK-02", "accession": "JG-F01", "slip_ref": "GO-FLUORITE"}, "operator",
     )
+    clue_session = demo_clue_session(conn)
     return {
         "old_hit": before["hits"][0]["cabinet"], "preview_effect": paired["display_consequences"],
         "signed_edition": released["edition"]["id"], "old_receipt_rejected": stale,
         "temporary_custody": held["state"], "new_hit": after["hits"][0]["cabinet"],
         "signed_directions": directions["slip"]["slip_ref"],
+        "clue_session": clue_session,
+    }
+
+
+def demo_clue_session(conn):
+    """Glow spar has two scoped owners; clues narrow, conflict, withdraw and retry."""
+    original = visitor_ledger.run_lookup(
+        conn, {"request_id": "ASK-CLUE", "query": "glow spar"}, "viewer",
+    )
+    ridge_body = {
+        "request_id": "ASK-CLUE", "clue_id": "CLUE-DEMO-RIDGE", "station": "STATION-NORTH",
+        "text": "访客补句：这块是在山脊北厅的展柜看到的", "region": "RIDGE", "hall": "NORTH-HALL",
+    }
+    ridge = visitor_clues.add_clue(conn, ridge_body, "operator")
+    conflict_code = None
+    try:
+        visitor_clues.add_clue(conn, {
+            "request_id": "ASK-CLUE", "clue_id": "CLUE-DEMO-COAST", "station": "STATION-EAST",
+            "region": "COAST", "hall": "EAST-HALL",
+        }, "operator")
+    except BusinessError as rejection:
+        conflict_code = rejection.code
+    withdrawn = visitor_clues.withdraw_clue(
+        conn, {"request_id": "ASK-CLUE", "clue_id": "CLUE-DEMO-RIDGE",
+               "reason": "访客改口，撤回山脊北厅线索"}, "operator",
+    )
+    retry = visitor_clues.add_clue(conn, dict(ridge_body), "operator")
+    view = visitor_clues.clarification(conn, {"request_id": "ASK-CLUE"}, "viewer")
+    return {
+        "original_state": original["state"],
+        "original_owners": original["resolution"]["owners"],
+        "ridge_judgment": {
+            "state": ridge["state"], "owners": ridge["owners"],
+            "cabinet": ridge["hits"][0]["cabinet"] if ridge["hits"] else None,
+        },
+        "conflicting_workstation_submission": conflict_code,
+        "after_withdrawal": {"state": withdrawn["state"], "owners": withdrawn["owners"]},
+        "retry_keeps_withdrawn_tombstone": retry.get("idempotent") is True
+        and retry["clue"]["status"] == "withdrawn",
+        "clarification": {
+            "original_candidates": [c["code"] for c in view["original_candidates"]],
+            "current_judgment_owners": view["current_judgment"]["owners"],
+            "clue_records": view["clue_count"],
+        },
     }

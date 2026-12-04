@@ -1,5 +1,13 @@
 """Transport-independent operations available at the three museum desks."""
-from domain import cabinet_catalog, custody_moves, glossary, handover, visitor_ledger, visitor_search
+from domain import (
+    cabinet_catalog,
+    custody_moves,
+    glossary,
+    handover,
+    visitor_clues,
+    visitor_ledger,
+    visitor_search,
+)
 
 PUBLIC = {"admin", "operator", "viewer"}
 STAFF = {"admin", "operator"}
@@ -35,9 +43,39 @@ OPERATIONS = {
     "recent-searches": (visitor_ledger.desk_recent, STAFF),
     "print-directions": (visitor_ledger.confirm_hit, STAFF),
     "read-directions": (visitor_ledger.directions, PUBLIC),
+    "add-clue": (visitor_clues.add_clue, STAFF),
+    "submit-clue": (visitor_clues.add_clue, STAFF),
+    "record-clue": (visitor_clues.add_clue, STAFF),
+    "append-clue": (visitor_clues.add_clue, STAFF),
+    "supplement-clue": (visitor_clues.add_clue, STAFF),
+    "add-visitor-clue": (visitor_clues.add_clue, STAFF),
+    "clue-add": (visitor_clues.add_clue, STAFF),
+    "withdraw-clue": (visitor_clues.withdraw_clue, STAFF),
+    "remove-clue": (visitor_clues.withdraw_clue, STAFF),
+    "retract-clue": (visitor_clues.withdraw_clue, STAFF),
+    "revoke-clue": (visitor_clues.withdraw_clue, STAFF),
+    "withdraw-visitor-clue": (visitor_clues.withdraw_clue, STAFF),
+    "clue-withdraw": (visitor_clues.withdraw_clue, STAFF),
+    "submit-clues": (visitor_clues.submit_clues, STAFF),
+    "add-clues": (visitor_clues.submit_clues, STAFF),
+    "clue-batch": (visitor_clues.submit_clues, STAFF),
+    "clarify": (visitor_clues.clarification, PUBLIC),
+    "clarification": (visitor_clues.clarification, PUBLIC),
+    "clarify-search": (visitor_clues.clarification, PUBLIC),
+    "clarify-lookup": (visitor_clues.clarification, PUBLIC),
+    "read-clarification": (visitor_clues.clarification, PUBLIC),
+    "request-clarification": (visitor_clues.clarification, PUBLIC),
+    "search-clarification": (visitor_clues.clarification, PUBLIC),
+    "clue-status": (visitor_clues.clarification, PUBLIC),
+    "clues": (visitor_clues.list_clues, PUBLIC),
+    "list-clues": (visitor_clues.list_clues, PUBLIC),
+    "read-clues": (visitor_clues.list_clues, PUBLIC),
+    "visitor-clues": (visitor_clues.list_clues, PUBLIC),
 }
 
 NO_REPLAY = {
     "browse-cabinets", "specimen-history", "inspect-move", "inspect-edition", "edition-delta", "check-handover",
     "verify-handoff", "edition-registry", "search-preview", "preview-successor", "compare-visitor-impact", "read-search", "recent-searches", "read-directions",
+    "clarify", "clarification", "clarify-search", "clarify-lookup", "read-clarification", "request-clarification",
+    "search-clarification", "clue-status", "clues", "list-clues", "read-clues", "visitor-clues",
 }

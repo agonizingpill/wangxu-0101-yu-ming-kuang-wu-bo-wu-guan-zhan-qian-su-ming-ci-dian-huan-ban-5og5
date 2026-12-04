@@ -25,6 +25,35 @@ def position_key(row):
     return order[row["loan_condition"]], row["hall"], row["cabinet"], row["accession"]
 
 
+def project_displayed(conn, owners, context, limit, *, edition_id):
+    """Project current specimen placements for exactly the resolved mineral owners."""
+    displayed = []
+    availability = {"display": 0, "held": 0, "stored": 0, "hall_closed": 0}
+    for row in catalog.placements(conn, owners, context):
+        state = row["status"]
+        if state == "display" and not row["is_open"]:
+            state = "hall_closed"
+        availability[state] += 1
+        if state == "display":
+            displayed.append(row)
+    displayed.sort(key=position_key)
+    hits = []
+    for place, row in enumerate(displayed[:limit], 1):
+        hits.append({
+            "position": place, "accession": row["accession"], "mineral": row["mineral"],
+            "hall": row["hall"], "hall_title": row["hall_title"], "cabinet": row["cabinet"],
+            "caption": row["caption"], "loan_condition": row["loan_condition"],
+            "catalog_sequence": row["sequence"], "glossary_edition": edition_id,
+        })
+    return {
+        "hits": hits,
+        "availability": availability,
+        "state": "hit" if displayed else "not_on_display",
+        "more_in_rotation": max(0, len(displayed) - limit),
+        "catalog_sequence": catalog.snapshot(conn),
+    }
+
+
 def discovery(conn, release, request):
     require_context(conn, request.context)
     rewrite = label_resolution.rewrite(conn, release, request)
@@ -40,26 +69,15 @@ def discovery(conn, release, request):
     }
     if rewrite["state"] != "resolved":
         return {"state": rewrite["state"], **base}
-    displayed = []
-    for row in catalog.placements(conn, rewrite["owners"], request.context):
-        state = row["status"]
-        if state == "display" and not row["is_open"]:
-            state = "hall_closed"
-        base["availability"][state] += 1
-        if state == "display":
-            displayed.append(row)
-    displayed.sort(key=position_key)
-    for place, row in enumerate(displayed[:request.limit], 1):
-        base["hits"].append({
-            "position": place, "accession": row["accession"], "mineral": row["mineral"],
-            "hall": row["hall"], "hall_title": row["hall_title"], "cabinet": row["cabinet"],
-            "caption": row["caption"], "loan_condition": row["loan_condition"],
-            "catalog_sequence": row["sequence"], "glossary_edition": release["id"],
-        })
+    projection = project_displayed(
+        conn, rewrite["owners"], request.context, request.limit, edition_id=release["id"],
+    )
     return {
-        "state": "hit" if displayed else "not_on_display",
-        "more_in_rotation": max(0, len(displayed) - request.limit),
         **base,
+        "state": projection["state"],
+        "hits": projection["hits"],
+        "availability": projection["availability"],
+        "more_in_rotation": projection["more_in_rotation"],
     }
 
 
